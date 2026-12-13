@@ -1001,14 +1001,18 @@ RUN --mount=type=cache,target=/opt/uv/cache \
     fi && \
     rm /tmp/requirements-cuda.txt /tmp/common.txt
 
-# Install FlashInfer JIT cache (requires CUDA-version-specific index URL)
-# https://docs.flashinfer.ai/installation.html
+# Install a matching FlashInfer JIT cache when the versioned wheel is published.
+# Pre-release versions may not have an index entry yet; FlashInfer compiles from
+# source on first use in that case. See https://docs.flashinfer.ai/installation.html
 # From versions.json: .flashinfer.version
-ARG FLASHINFER_VERSION=0.7.0.post1
+ARG FLASHINFER_VERSION=0.7.7
 RUN --mount=type=cache,target=/opt/uv/cache \
     if [ "${INSTALL_RUBIN_PRERELEASE}" != "true" ]; then \
-        uv pip install --system flashinfer-jit-cache==${FLASHINFER_VERSION} \
-            --index-url https://flashinfer.ai/whl/cu$(echo $CUDA_VERSION | cut -d. -f1,2 | tr -d '.'); \
+        case "${FLASHINFER_VERSION}" in \
+            *rc*|*dev*|*a*|*b*) echo "No matching FlashInfer JIT cache expected for prerelease ${FLASHINFER_VERSION}; using JIT compilation" ;; \
+            *) uv pip install --system flashinfer-jit-cache==${FLASHINFER_VERSION} \
+                --index-url https://flashinfer.ai/whl/cu$(echo $CUDA_VERSION | cut -d. -f1,2 | tr -d '.');; \
+        esac; \
     fi
 
 # ============================================================
